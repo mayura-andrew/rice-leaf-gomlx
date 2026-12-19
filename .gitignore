@@ -1,0 +1,48 @@
+# ---- Large / regenerable data ---------------------------------------------
+# Raw images, preprocessed PNGs and the original archive are rebuilt from the
+# dataset download + `make prepare`.
+/data/raw/
+/data/processed/
+/data/*.zip
+# Kept: data/splits/ (seed-42 manifests + classes.json), data/samples/,
+# data/demo_unseen/ - small and required for reproducibility.
+
+# ---- Model artefacts --------------------------------------------------------
+/checkpoints/
+*.keras
+*.h5
+
+# ---- Reports ----------------------------------------------------------------
+# report/*.csv and report/*.png are published results and stay tracked;
+# ad-hoc `make train-*/eval-*` runs go to report/runs/.
+/report/runs/
+
+# ---- Build outputs ------------------------------------------------------------
+/bin/
+# binaries from `go build ./cmd/<name>` run at the repo root
+/check_backend
+/inspect
+/prepare
+/train
+/eval
+/serve
+*.test
+*.out
+coverage.*
+
+# ---- Python -------------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.venv/
+venv/
+build/
+dist/
+
+# ---- Editors / OS -------------------------------------------------------------
+.idea/
+.vscode/
+*.swp
+.DS_Store

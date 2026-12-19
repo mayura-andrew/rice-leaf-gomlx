@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rice Leaf Diagnostics — GoMLX CNN</title>
+  <style>
+    :root {
+      --bg: #f6f7f5;
+      --surface: #ffffff;
+      --surface-subtle: #f1f3ef;
+      --border: #e3e6e0;
+      --border-strong: #cbd2c7;
+      --text: #182019;
+      --muted: #5c685e;
+      --accent: #166534;
+      --accent-hover: #14532d;
+      --accent-soft: #dcfce7;
+      --danger: #991b1b;
+      --danger-soft: #fee2e2;
+      --shadow: 0 1px 2px rgba(16, 24, 18, 0.04), 0 8px 24px rgba(16, 24, 18, 0.04);
+      --radius: 16px;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .shell {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 28px 20px 48px;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: var(--accent);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .brand h1 {
+      font-size: 1.2rem;
+      font-weight: 650;
+      margin: 0;
+      letter-spacing: -0.015em;
+    }
+
+    .brand p {
+      margin: 2px 0 0;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .meta-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 0.78rem;
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    .meta-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: #16a34a;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.55fr) minmax(290px, 0.95fr);
+      gap: 20px;
+      align-items: start;
+    }
+
+    @media (max-width: 860px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px;
+      box-shadow: var(--shadow);
+    }
+
+    .section-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 0 0 14px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .dropzone {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      min-height: 230px;
+      padding: 24px;
+      border: 1.5px dashed var(--border-strong);
+      border-radius: 14px;
+      background: var(--surface-subtle);
+      cursor: pointer;
+      text-align: center;
+      transition: border-color 0.15s ease, background 0.15s ease, transform 0.15s ease;
+    }
+
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--accent);
+      background: #edf7f0;
+    }
+
+    .dropzone.has-image {
+      padding: 16px;
+      background: #fbfcfa;
+    }
+
+    .drop-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--accent);
+      display: grid;
+      place-items: center;
+    }
+
+    .drop-title {
+      font-size: 0.96rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .drop-sub {
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .preview-wrap {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .dropzone.has-image .empty-prompt { display: none; }
+    .dropzone.has-image .preview-wrap { display: flex; }
+
+    #preview {
+      max-width: 100%;
+      max-height: 260px;
+      border-radius: 10px;
+      object-fit: contain;
+      border: 1px solid var(--border);
+      background: #111;
+    }
+
+    .file-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.8rem;
+      color: var(--muted);
+      background: var(--surface-subtle);
+      padding: 4px 10px;
+      border-radius: 999px;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      flex: 1;
+      height: 44px;
+      padding: 0 18px;
+      border: none;
+      border-radius: 10px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 0.94rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease, opacity 0.15s ease;
+    }
+
+    .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+    .btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .btn-ghost {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 44px;
+      padding: 0 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 0.86rem;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .btn-ghost:hover { border-color: var(--border-strong); color: var(--text); }
+
+    .result-card {
+      margin-top: 20px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border);
+      display: none;
+    }
+
+    .result-card.visible { display: block; }
+
+    .result-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+
+    .status-badge.healthy { background: var(--accent-soft); color: var(--accent); }
+    .status-badge.disease { background: var(--danger-soft); color: var(--danger); }
+
+    .pred-name {
+      margin: 0;
+      font-size: 1.45rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .confidence-box {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .confidence-val {
+      font-size: 1.65rem;
+      font-weight: 700;
+      line-height: 1.1;
+      color: var(--text);
+    }
+
+    .confidence-sub {
+      font-size: 0.76rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .bar-list { display: flex; flex-direction: column; gap: 12px; }
+
+    .bar-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.86rem;
+      margin-bottom: 5px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .bar-head .rank-1 { font-weight: 600; color: var(--text); }
+    .bar-head .rank-other { color: var(--muted); }
+
+    .bar-track {
+      height: 8px;
+      border-radius: 999px;
+      background: var(--surface-subtle);
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: var(--accent);
+      transition: width 0.35s ease;
+    }
+
+    .bar-fill.muted { background: #94a398; }
+
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-height: 540px;
+      overflow-y: auto;
+    }
+
+    .history-empty {
+      padding: 36px 16px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.85rem;
+      border: 1px dashed var(--border);
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .history-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface);
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease;
+      text-align: left;
+      width: 100%;
+    }
+
+    .history-item:hover, .history-item.active {
+      border-color: var(--accent);
+      background: #f5fbf7;
+    }
+
+    .history-thumb {
+      width: 48px;
+      height: 48px;
+      border-radius: 8px;
+      object-fit: cover;
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+      background: #111;
+    }
+
+    .history-info {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .history-class {
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .history-meta {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.76rem;
+      color: var(--muted);
+      margin-top: 3px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .dot-healthy { width: 7px; height: 7px; border-radius: 50%; background: #16a34a; display: inline-block; }
+    .dot-disease { width: 7px; height: 7px; border-radius: 50%; background: #dc2626; display: inline-block; }
+
+    .link-btn {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 0.76rem;
+      font-weight: 500;
+      cursor: pointer;
+      padding: 2px 6px;
+      border-radius: 6px;
+      text-transform: none;
+      letter-spacing: 0;
+    }
+
+    .link-btn:hover { background: var(--surface-subtle); color: var(--danger); }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spin { animation: spin 0.8s linear infinite; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header>
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/>
+            <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/>
+          </svg>
+        </div>
+        <div>
+          <h1>Rice Leaf Diagnostics</h1>
+          <p id="backendSubtitle">First-principles GoMLX CNN · Bilateral-filtered 128×128 inference</p>
+        </div>
+      </div>
+      <div class="meta-pill">
+        <span class="meta-dot"></span>
+        <span id="backendRuntime">10 Categories · XLA CPU</span>
+      </div>
+    </header>
+
+    <div class="grid">
+      <main class="card">
+        <div class="section-title">
+          <span>Leaf Image Input</span>
+        </div>
+
+        <div id="dropzone" class="dropzone" role="button" tabindex="0" aria-label="Upload rice leaf image">
+          <input id="fileInput" type="file" accept="image/jpeg,image/png" hidden />
+
+          <div class="empty-prompt">
+            <div class="drop-icon" style="margin: 0 auto 10px;">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="17 8 12 3 7 8"/>
+                <line x1="12" y1="3" x2="12" y2="15"/>
+              </svg>
+            </div>
+            <div class="drop-title">Drop a rice leaf photo here, or click to browse</div>
+            <div class="drop-sub">Supports JPG and PNG · Automatically resized and denoised</div>
+          </div>
+
+          <div class="preview-wrap">
+            <img id="preview" alt="Selected rice leaf preview" />
+            <div id="fileChip" class="file-chip"></div>
+          </div>
+        </div>
+
+        <div class="actions">
+          <button id="predictBtn" class="btn-primary" disabled>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+            </svg>
+            <span>Analyze Leaf</span>
+          </button>
+          <button id="resetBtn" class="btn-ghost" type="button" style="display:none;">Reset</button>
+        </div>
+
+        <section id="resultCard" class="result-card" aria-live="polite">
+          <div class="section-title">
+            <span>Classification Result</span>
+            <span id="latencyLabel" style="font-weight:500;text-transform:none;letter-spacing:0;"></span>
+          </div>
+
+          <div class="result-header">
+            <div>
+              <div id="statusBadge" class="status-badge"></div>
+              <h2 id="predName" class="pred-name"></h2>
+            </div>
+            <div class="confidence-box">
+              <div id="confVal" class="confidence-val"></div>
+              <div class="confidence-sub">Confidence score</div>
+            </div>
+          </div>
+
+          <div id="barList" class="bar-list"></div>
+        </section>
+      </main>
+
+      <aside class="card">
+        <div class="section-title">
+          <span style="display:inline-flex;align-items:center;gap:6px;">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+            </svg>
+            Scan History
+          </span>
+          <button id="clearHistoryBtn" class="link-btn" type="button" style="display:none;">Clear all</button>
+        </div>
+        <div id="historyList" class="history-list"></div>
+      </aside>
+    </div>
+  </div>
+
+  <script>
+    const HISTORY_KEY = "rice_leaf_gomlx_history_v1";
+    const MAX_HISTORY = 12;
+
+    const dropzone = document.getElementById("dropzone");
+    const fileInput = document.getElementById("fileInput");
+    const preview = document.getElementById("preview");
+    const fileChip = document.getElementById("fileChip");
+    const predictBtn = document.getElementById("predictBtn");
+    const resetBtn = document.getElementById("resetBtn");
+    const resultCard = document.getElementById("resultCard");
+    const statusBadge = document.getElementById("statusBadge");
+    const predName = document.getElementById("predName");
+    const confVal = document.getElementById("confVal");
+    const latencyLabel = document.getElementById("latencyLabel");
+    const barList = document.getElementById("barList");
+    const historyList = document.getElementById("historyList");
+    const clearHistoryBtn = document.getElementById("clearHistoryBtn");
+
+    let currentFile = null;
+    let currentDataUrl = "";
+    let activeHistoryId = null;
+
+    function formatLabel(s) {
+      return s.replaceAll("_", " ").replace(/\b\w/g, c => c.toUpperCase());
+    }
+
+    function loadHistory() {
+      try {
+        return JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
+      } catch {
+        return [];
+      }
+    }
+
+    function saveHistory(items) {
+      try {
+        localStorage.setItem(HISTORY_KEY, JSON.stringify(items.slice(0, MAX_HISTORY)));
+      } catch {
+        // Ignore storage quota errors
+      }
+    }
+
+    function makeThumbnail(file) {
+      return new Promise(resolve => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement("canvas");
+            const maxDim = 220;
+            const scale = Math.min(maxDim / img.width, maxDim / img.height, 1);
+            canvas.width = Math.max(1, Math.round(img.width * scale));
+            canvas.height = Math.max(1, Math.round(img.height * scale));
+            canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL("image/jpeg", 0.8));
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function handleFile(file) {
+      if (!file || !file.type.startsWith("image/")) return;
+      currentFile = file;
+      activeHistoryId = null;
+      currentDataUrl = await makeThumbnail(file);
+      preview.src = URL.createObjectURL(file);
+      fileChip.textContent = file.name + " (" + Math.round(file.size / 1024) + " KB)";
+      dropzone.classList.add("has-image");
+      predictBtn.disabled = false;
+      resetBtn.style.display = "inline-flex";
+      resultCard.classList.remove("visible");
+      renderHistory();
+    }
+
+    function renderPrediction(data, ms) {
+      const pct = (data.confidence * 100).toFixed(2);
+      const isHealthy = data.is_healthy;
+
+      statusBadge.className = "status-badge " + (isHealthy ? "healthy" : "disease");
+      statusBadge.innerHTML = isHealthy
+        ? `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg> Healthy Leaf`
+        : `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg> Disease Detected`;
+
+      predName.textContent = formatLabel(data.predicted_class);
+      confVal.textContent = pct + "%";
+      latencyLabel.textContent = ms ? ms + " ms" : "";
+
+      barList.innerHTML = data.top3.map((item, idx) => {
+        const p = (item.confidence * 100).toFixed(2);
+        const clsText = idx === 0 ? "rank-1" : "rank-other";
+        const clsFill = idx === 0 ? "" : "muted";
+        return `<div>
+          <div class="bar-head">
+            <span class="${clsText}">${formatLabel(item.class)}</span>
+            <span class="${clsText}">${p}%</span>
+          </div>
+          <div class="bar-track"><div class="bar-fill ${clsFill}" style="width:${p}%"></div></div>
+        </div>`;
+      }).join("");
+
+      resultCard.classList.add("visible");
+    }
+
+    function renderHistory() {
+      const items = loadHistory();
+      clearHistoryBtn.style.display = items.length ? "inline-block" : "none";
+
+      if (!items.length) {
+        historyList.innerHTML = `<div class="history-empty">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>
+          </svg>
+          <div>Analyzed leaf scans will appear here for quick comparison.</div>
+        </div>`;
+        return;
+      }
+
+      historyList.innerHTML = items.map(item => {
+        const pct = (item.data.confidence * 100).toFixed(1);
+        const dot = item.data.is_healthy ? "dot-healthy" : "dot-disease";
+        const active = item.id === activeHistoryId ? "active" : "";
+        return `<button class="history-item ${active}" type="button" data-id="${item.id}">
+          <img class="history-thumb" src="${item.thumb}" alt="${formatLabel(item.data.predicted_class)}" />
+          <div class="history-info">
+            <div class="history-class">${formatLabel(item.data.predicted_class)}</div>
+            <div class="history-meta">
+              <span class="${dot}"></span>
+              <span>${pct}%</span>
+              <span>·</span>
+              <span>${item.time}</span>
+            </div>
+          </div>
+        </button>`;
+      }).join("");
+
+      historyList.querySelectorAll(".history-item").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const id = Number(btn.dataset.id);
+          const found = loadHistory().find(x => x.id === id);
+          if (!found) return;
+          activeHistoryId = id;
+          currentFile = null;
+          preview.src = found.thumb;
+          fileChip.textContent = found.fileName;
+          dropzone.classList.add("has-image");
+          predictBtn.disabled = true;
+          resetBtn.style.display = "inline-flex";
+          renderPrediction(found.data, found.ms);
+          renderHistory();
+        });
+      });
+    }
+
+    dropzone.addEventListener("click", () => fileInput.click());
+    dropzone.addEventListener("keydown", e => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fileInput.click(); }
+    });
+
+    fileInput.addEventListener("change", () => handleFile(fileInput.files[0]));
+
+    ["dragenter", "dragover"].forEach(ev => {
+      dropzone.addEventListener(ev, e => {
+        e.preventDefault();
+        dropzone.classList.add("dragover");
+      });
+    });
+
+    ["dragleave", "drop"].forEach(ev => {
+      dropzone.addEventListener(ev, e => {
+        e.preventDefault();
+        dropzone.classList.remove("dragover");
+      });
+    });
+
+    dropzone.addEventListener("drop", e => {
+      const file = e.dataTransfer.files[0];
+      if (file) handleFile(file);
+    });
+
+    resetBtn.addEventListener("click", () => {
+      currentFile = null;
+      activeHistoryId = null;
+      fileInput.value = "";
+      preview.src = "";
+      dropzone.classList.remove("has-image");
+      predictBtn.disabled = true;
+      resetBtn.style.display = "none";
+      resultCard.classList.remove("visible");
+      renderHistory();
+    });
+
+    clearHistoryBtn.addEventListener("click", () => {
+      localStorage.removeItem(HISTORY_KEY);
+      activeHistoryId = null;
+      renderHistory();
+    });
+
+    predictBtn.addEventListener("click", async () => {
+      if (!currentFile) return;
+      predictBtn.disabled = true;
+      predictBtn.innerHTML = `<svg class="spin" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg><span>Analyzing...</span>`;
+
+      const form = new FormData();
+      form.append("image", currentFile);
+      const t0 = performance.now();
+
+      try {
+        const res = await fetch("/api/predict", { method: "POST", body: form });
+        if (!res.ok) throw new Error(await res.text());
+        const data = await res.json();
+        const ms = Math.round(performance.now() - t0);
+
+        renderPrediction(data, ms);
+
+        const items = loadHistory();
+        const entry = {
+          id: Date.now(),
+          fileName: currentFile.name,
+          thumb: currentDataUrl,
+          time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+          ms,
+          data
+        };
+        activeHistoryId = entry.id;
+        items.unshift(entry);
+        saveHistory(items);
+        renderHistory();
+      } catch (err) {
+        alert("Prediction failed: " + err.message);
+      } finally {
+        predictBtn.disabled = false;
+        predictBtn.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><span>Analyze Leaf</span>`;
+      }
+    });
+
+    // The same page is served by the GoMLX (cmd/serve) and Keras
+    // (python/serve_keras.py) backends; label whichever one answered.
+    // Older servers without /api/info keep the default text above.
+    async function loadBackendInfo() {
+      try {
+        const res = await fetch("/api/info");
+        if (!res.ok) return;
+        const info = await res.json();
+        const model = info.backend === "gomlx" ? "First-principles GoMLX CNN" : `${info.framework} CNN`;
+        document.title = `Rice Leaf Diagnostics — ${info.framework} CNN`;
+        document.getElementById("backendSubtitle").textContent =
+          `${model} · Bilateral-filtered 128×128 inference`;
+        document.getElementById("backendRuntime").textContent =
+          `${info.num_classes} Categories · ${info.runtime}`;
+      } catch (_) { /* keep defaults */ }
+    }
+
+    renderHistory();
+    loadBackendInfo();
+  </script>
+</body>
+</html>

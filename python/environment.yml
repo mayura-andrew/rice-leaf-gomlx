@@ -1,0 +1,22 @@
+# Reproducible CPU environment for the Keras pipeline.
+#   conda env create -f python/environment.yml
+#   conda activate rice-leaf
+#   pip install -e "python[dev]"
+name: rice-leaf
+channels:
+  - conda-forge
+dependencies:
+  - python=3.11
+  - numpy>=1.26
+  - scikit-learn>=1.4
+  - matplotlib>=3.8
+  - seaborn>=0.13
+  - pillow>=10.0
+  - flask>=3.0
+  - waitress>=3.0
+  - pytest>=8.0
+  - ruff>=0.6
+  - pip
+  - pip:
+      # PyPI wheel; runs on CPU when no GPU is present (CPU is the default).
+      - tensorflow==2.22.0

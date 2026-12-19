@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  go:
+    name: Go (lint, vet, test, build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - run: make check-go
+        env:
+          # Pure-Go backend: no PJRT/XLA plugin download needed on CI runners.
+          # Locally the default (XLA CPU) backend is used.
+          GOMLX_BACKEND: go
+
+  python:
+    name: Python (ruff, pytest)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: python/pyproject.toml
+      - run: pip install -e "python[dev]"
+      - run: make check-py
+        env:
+          CUDA_VISIBLE_DEVICES: "-1"

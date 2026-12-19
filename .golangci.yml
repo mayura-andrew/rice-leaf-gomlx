@@ -1,0 +1,45 @@
+# golangci-lint v2 configuration (pinned to v2.16.0 in the Makefile).
+# Run with: make lint-go
+version: "2"
+
+run:
+  timeout: 5m
+
+linters:
+  # Start from nothing and list every linter explicitly so the active rule
+  # set is documented here rather than implied by a preset.
+  default: none
+  enable:
+    # --- golangci "standard" set ---
+    - errcheck      # unchecked errors (incl. deferred Close) are bugs
+    - govet         # go vet analyzers (printf, copylocks, shadowed results, ...)
+    - ineffassign   # assignments that are never used
+    - staticcheck   # staticcheck + gosimple + stylecheck checks
+    - unused        # unused constants, variables, functions and types
+    # --- additional low-noise checks ---
+    - errorlint     # use errors.Is/As and %w when wrapping
+    - misspell      # common English misspellings in comments and strings
+    - unconvert     # unnecessary type conversions
+    - revive        # doc comments on exported identifiers and packages
+  settings:
+    errcheck:
+      check-type-assertions: false
+      check-blank: false # explicit `_ = x.Close()` is an intentional discard
+    revive:
+      rules:
+        - name: exported
+        - name: package-comments
+        - name: var-naming
+        - name: indent-error-flow
+        - name: error-strings
+        - name: error-return
+        - name: errorf
+  exclusions:
+    rules:
+      # Tests may ignore errors from cleanup helpers.
+      - path: _test\.go
+        linters: [errcheck]
+
+formatters:
+  enable:
+    - gofmt

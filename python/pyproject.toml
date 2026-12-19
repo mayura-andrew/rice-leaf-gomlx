@@ -1,0 +1,69 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rice-leaf"
+version = "0.2.0"
+description = "Keras counterpart of the GoMLX rice_cnn_v2 10-class rice leaf disease classifier"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+dependencies = [
+    "tensorflow>=2.16",   # Keras 3; developed against 2.22.0 (CPU)
+    "numpy>=1.26",
+    "scikit-learn>=1.4",
+    "matplotlib>=3.8",
+    "pillow>=10.0",
+    "flask>=3.0",         # web backend for the shared UI (rice_leaf.serve)
+    "waitress>=3.0",      # production WSGI server for it
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "ruff>=0.6"]
+
+[project.scripts]
+rice-leaf = "rice_leaf.cli:main"
+rice-leaf-serve = "rice_leaf.serve:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+# --------------------------------------------------------------------------
+# Ruff: lint + format
+# --------------------------------------------------------------------------
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = [
+    "E", "W",   # pycodestyle
+    "F",        # pyflakes
+    "I",        # isort
+    "B",        # flake8-bugbear
+    "UP",       # pyupgrade
+    "N",        # pep8-naming
+    "SIM",      # flake8-simplify
+    "PTH",      # prefer pathlib over os.path
+    "NPY",      # numpy-specific rules
+    "RUF",      # ruff-specific rules
+    "ANN",      # type annotations on all functions
+]
+ignore = ["ANN401"]  # allow typing.Any where TF returns untyped objects
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["ANN"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["rice_leaf"]
+
+# --------------------------------------------------------------------------
+# Pytest
+# --------------------------------------------------------------------------
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-ra --strict-markers"
+filterwarnings = ["ignore::DeprecationWarning"]
