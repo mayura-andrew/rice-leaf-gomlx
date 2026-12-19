@@ -5,6 +5,11 @@ Examples (from the repository root)::
     python python/train_keras.py                       # train + evaluate
     python python/train_keras.py --eval-only           # evaluate saved model
     python python/train_keras.py --predict leaf.jpg    # single-image inference
+    python python/train_keras.py --norm layer          # v3 LayerNorm ablation
+
+``--norm layer|rms`` defaults ``--model-out`` to ``checkpoints/keras_cnn_v3_<norm>.keras``
+and ``--report-dir`` to ``report/v3_<norm>``, so the v2 BatchNorm model and its
+reports are never overwritten.
 
 TensorFlow is imported only after the device has been configured, so ``--help``
 is instant and ``CUDA_VISIBLE_DEVICES`` takes effect.
@@ -19,7 +24,15 @@ import time
 from collections.abc import Sequence
 from pathlib import Path
 
-from rice_leaf.config import HEALTHY_CLASS, SEED, TrainConfig
+from rice_leaf.config import (
+    DEFAULT_NORM,
+    HEALTHY_CLASS,
+    NORMS,
+    SEED,
+    TrainConfig,
+    default_model_out,
+    default_report_dir,
+)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -40,16 +53,24 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--lr", type=float, default=defaults.learning_rate, help="Adam learning rate")
     p.add_argument("--seed", type=int, default=SEED, help="global RNG seed")
     p.add_argument(
+        "--norm",
+        choices=NORMS,
+        default=DEFAULT_NORM,
+        help="normalization after each conv: batch (v2), layer or rms (v3 ablation)",
+    )
+    p.add_argument(
         "--model-out",
         type=Path,
-        default=defaults.model_out,
-        help="best-validation model path (read by --eval-only / --predict)",
+        default=None,
+        help="best-validation model path, read by --eval-only / --predict "
+        f"(default {defaults.model_out}, or checkpoints/keras_cnn_v3_<norm>.keras)",
     )
     p.add_argument(
         "--report-dir",
         type=Path,
-        default=defaults.report_dir,
-        help="output directory for keras_* CSVs and figures",
+        default=None,
+        help="output directory for keras_* CSVs and figures "
+        f"(default {defaults.report_dir}/, or report/v3_<norm>/)",
     )
     mode = p.add_mutually_exclusive_group()
     mode.add_argument(
@@ -87,13 +108,13 @@ def configure_runtime(use_gpu: bool) -> None:
 
 def _evaluate_and_report(model_path: Path, cfg: TrainConfig, class_names: list[str]) -> None:
     import numpy as np
-    import tensorflow as tf
 
     from rice_leaf.data import load_split_csv, make_dataset
     from rice_leaf.metrics import evaluate_predictions, plot_confusion_matrix, save_confusion_csv
+    from rice_leaf.model import load_saved_model
 
     test = load_split_csv(cfg.split_csv("test"), class_names)
-    model = tf.keras.models.load_model(model_path)
+    model = load_saved_model(model_path)
     logits = model.predict(make_dataset(test, cfg.batch_size), verbose=0)
     result = evaluate_predictions(test.labels, np.argmax(logits, axis=1), class_names)
 
@@ -107,7 +128,7 @@ def _evaluate_and_report(model_path: Path, cfg: TrainConfig, class_names: list[s
     )
 
 
-def train(cfg: TrainConfig, class_names: list[str]) -> None:
+def train(cfg: TrainConfig, class_names: list[str], norm: str = DEFAULT_NORM) -> None:
     import tensorflow as tf
 
     from rice_leaf.data import load_split_csv, make_dataset
@@ -121,7 +142,9 @@ def train(cfg: TrainConfig, class_names: list[str]) -> None:
         f"({len(class_names)} classes)"
     )
 
-    model = compile_model(build_rice_cnn_v2(num_classes=len(class_names)), cfg.learning_rate)
+    model = compile_model(
+        build_rice_cnn_v2(num_classes=len(class_names), norm=norm), cfg.learning_rate
+    )
     model.summary()
 
     cfg.model_out.parent.mkdir(parents=True, exist_ok=True)
@@ -147,9 +170,10 @@ def predict(model_path: Path, image_path: Path, class_names: list[str]) -> None:
     import numpy as np
     import tensorflow as tf
 
+    from rice_leaf.model import load_saved_model
     from rice_leaf.preprocess import preprocess_for_inference
 
-    model = tf.keras.models.load_model(model_path)
+    model = load_saved_model(model_path)
     # Raw photo -> same letterbox + bilateral/SSIM pipeline as Go go/cmd/serve.
     batch = preprocess_for_inference(image_path)[np.newaxis, ...]
 
@@ -168,18 +192,23 @@ def predict(model_path: Path, image_path: Path, class_names: list[str]) -> None:
         print(f"  {rank}. {class_names[idx]:22s} {probs[idx] * 100:6.2f}%")
 
 
+def resolve_config(args: argparse.Namespace) -> TrainConfig:
+    """Build the run config, filling --model-out / --report-dir from --norm."""
+    return TrainConfig(
+        splits_dir=args.splits_dir,
+        model_out=args.model_out or default_model_out(args.norm),
+        report_dir=args.report_dir or default_report_dir(args.norm),
+        epochs=args.epochs,
+        batch_size=args.batch_size,
+        learning_rate=args.lr,
+        seed=args.seed,
+    )
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
-        cfg = TrainConfig(
-            splits_dir=args.splits_dir,
-            model_out=args.model_out,
-            report_dir=args.report_dir,
-            epochs=args.epochs,
-            batch_size=args.batch_size,
-            learning_rate=args.lr,
-            seed=args.seed,
-        )
+        cfg = resolve_config(args)
     except ValueError as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
@@ -208,7 +237,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         predict(cfg.model_out, args.predict, class_names)
         return 0
     if not args.eval_only:
-        train(cfg, class_names)
+        train(cfg, class_names, norm=args.norm)
     # Evaluate the best-validation checkpoint for an unbiased test score.
     _evaluate_and_report(cfg.model_out, cfg, class_names)
     print(f"Saved Keras metrics & monochrome LNCS figures under {cfg.report_dir}/")

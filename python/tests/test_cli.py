@@ -2,14 +2,38 @@
 
 import pytest
 
-from rice_leaf.cli import build_parser, main
+from rice_leaf.cli import build_parser, main, resolve_config
 
 
 def test_defaults_match_previous_script():
     args = build_parser().parse_args([])
     assert (args.epochs, args.batch_size, args.lr, args.seed) == (15, 32, 1e-3, 42)
-    assert str(args.model_out) == "checkpoints/keras_cnn_v2.keras"
-    assert str(args.splits_dir) == "data/splits"
+    assert args.norm == "batch"
+    cfg = resolve_config(args)
+    assert str(cfg.model_out) == "checkpoints/keras_cnn_v2.keras"
+    assert str(cfg.report_dir) == "report"
+    assert str(cfg.splits_dir) == "data/splits"
+
+
+@pytest.mark.parametrize("norm", ["layer", "rms"])
+def test_v3_norms_default_to_separate_paths(norm):
+    # The v2 model and report/*.csv must never be overwritten by an ablation run.
+    cfg = resolve_config(build_parser().parse_args(["--norm", norm]))
+    assert str(cfg.model_out) == f"checkpoints/keras_cnn_v3_{norm}.keras"
+    assert str(cfg.report_dir) == f"report/v3_{norm}"
+
+
+def test_explicit_paths_override_norm_defaults():
+    args = build_parser().parse_args(
+        ["--norm", "rms", "--model-out", "a.keras", "--report-dir", "r"]
+    )
+    cfg = resolve_config(args)
+    assert (str(cfg.model_out), str(cfg.report_dir)) == ("a.keras", "r")
+
+
+def test_rejects_unknown_norm():
+    with pytest.raises(SystemExit):
+        build_parser().parse_args(["--norm", "group"])
 
 
 def test_predict_and_eval_only_are_exclusive():

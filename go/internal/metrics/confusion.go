@@ -4,6 +4,7 @@ import (
 	"encoding/csv"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 )
@@ -113,6 +114,9 @@ func (cm *ConfusionMatrix) PrintSummary() {
 // SaveCSV writes the matrix with an "actual/predicted" header row followed by
 // one row per actual class. The format matches report/confusion_matrix.csv.
 func (cm *ConfusionMatrix) SaveCSV(path string) (err error) {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
 	f, err := os.Create(path)
 	if err != nil {
 		return fmt.Errorf("create %s: %w", path, err)

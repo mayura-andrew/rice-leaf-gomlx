@@ -24,6 +24,10 @@ TRAIN_NAME ?= rice_cnn_dev
 # Keras model used by eval-py / predict-py, and the one written by train-py.
 KERAS_MODEL ?= checkpoints/keras_cnn_v2.keras
 KERAS_TRAIN ?= checkpoints/keras_cnn_dev.keras
+# Normalization for train-go / train-py (batch = v2 BatchNorm).
+NORM   ?= batch
+# Normalization for the v3 ablation targets: layer or rms.
+V3_NORM ?= layer
 EPOCHS ?= 15
 BATCH  ?= 32
 LR     ?= 0.001
@@ -40,7 +44,7 @@ BIN ?= bin
 
 GO_FILES = $(shell $(GO) list -f '{{range .GoFiles}}{{$$.Dir}}/{{.}} {{end}}{{range .TestGoFiles}}{{$$.Dir}}/{{.}} {{end}}' ./...)
 
-.PHONY: help fmt lint test check check-go check-py setup-data download-models \
+.PHONY: train-v3-go eval-v3-go train-v3-py eval-v3-py help fmt lint test check check-go check-py setup-data download-models \
         fmt-go lint-go vet-go test-go build-go check-backend inspect prepare train-go eval-go serve \
         fmt-py lint-py test-py train-py eval-py predict-py serve-py serve-both clean
 
@@ -106,7 +110,7 @@ prepare: ## Preprocess + split only (refuses to overwrite data/splits; pass ARGS
 
 train-go: ## Train GoMLX model into checkpoints/TRAIN_NAME (resumes if present)
 	@mkdir -p $(OUT)
-	$(GO) run ./go/cmd/train -name $(TRAIN_NAME) -epochs $(EPOCHS) -batch $(BATCH) -lr $(LR) \
+	$(GO) run ./go/cmd/train -name $(TRAIN_NAME) -norm $(NORM) -epochs $(EPOCHS) -batch $(BATCH) -lr $(LR) \
 	  -history $(OUT)/$(TRAIN_NAME)_history.csv
 
 eval-go: ## Evaluate checkpoints/MODEL on the test split, CSV to OUT
@@ -129,11 +133,23 @@ test-py: ## pytest (fast; builds the model, no training)
 	$(PYTEST) python/tests
 
 train-py: ## Train Keras model into KERAS_TRAIN, reports to OUT
-	$(PYTHON) python/train_keras.py --model-out $(KERAS_TRAIN) --report-dir $(OUT) \
+	$(PYTHON) python/train_keras.py --norm $(NORM) --model-out $(KERAS_TRAIN) --report-dir $(OUT) \
 	  --epochs $(EPOCHS) --batch-size $(BATCH) --lr $(LR)
 
 eval-py: ## Evaluate KERAS_MODEL on the test split, reports to OUT
 	$(PYTHON) python/train_keras.py --eval-only --model-out $(KERAS_MODEL) --report-dir $(OUT)
+
+train-v3-go: ## v3 ablation: train GoMLX with V3_NORM (layer|rms) into checkpoints/rice_cnn_v3_<norm>
+	$(GO) run ./go/cmd/train -norm $(V3_NORM) -epochs $(EPOCHS) -batch $(BATCH) -lr $(LR)
+
+eval-v3-go: ## v3 ablation: evaluate checkpoints/rice_cnn_v3_<norm>, CSV to report/v3_<norm>/
+	$(GO) run ./go/cmd/eval -name rice_cnn_v3_$(V3_NORM)
+
+train-v3-py: ## v3 ablation: train Keras with V3_NORM into checkpoints/keras_cnn_v3_<norm>.keras
+	$(PYTHON) python/train_keras.py --norm $(V3_NORM) --epochs $(EPOCHS) --batch-size $(BATCH) --lr $(LR)
+
+eval-v3-py: ## v3 ablation: evaluate checkpoints/keras_cnn_v3_<norm>.keras, reports to report/v3_<norm>/
+	$(PYTHON) python/train_keras.py --eval-only --norm $(V3_NORM)
 
 predict-py: ## Classify one image: make predict-py IMG=path/to/leaf.jpg
 	@test -n "$(IMG)" || { echo "usage: make predict-py IMG=path/to/leaf.jpg"; exit 2; }

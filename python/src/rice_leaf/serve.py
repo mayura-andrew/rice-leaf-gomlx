@@ -139,8 +139,10 @@ class KerasPredictor:
     def __init__(self, model_path: Path) -> None:
         import tensorflow as tf
 
+        from rice_leaf.model import load_saved_model
+
         self._tf = tf
-        self._model = tf.keras.models.load_model(model_path)
+        self._model = load_saved_model(model_path)
         self._lock = threading.Lock()
         gpus = tf.config.list_logical_devices("GPU")
         self.runtime = f"TensorFlow {tf.__version__} · {'GPU' if gpus else 'CPU'}"

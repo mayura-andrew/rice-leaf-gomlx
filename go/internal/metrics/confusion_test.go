@@ -104,10 +104,24 @@ func TestSaveCSV(t *testing.T) {
 	}
 }
 
+func TestSaveCSVCreatesParentDir(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "v3_layer", "cm.csv")
+	if err := fixture().SaveCSV(path); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(path); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestSaveCSVBadPath(t *testing.T) {
-	err := fixture().SaveCSV(filepath.Join(t.TempDir(), "missing", "cm.csv"))
-	if err == nil {
-		t.Fatal("expected error for non-existent directory")
+	file := filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(file, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// A regular file where the parent directory should be.
+	if err := fixture().SaveCSV(filepath.Join(file, "cm.csv")); err == nil {
+		t.Fatal("expected error when the parent path is a file")
 	}
 }
 

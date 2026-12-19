@@ -2,11 +2,13 @@ package scratch
 
 import (
 	"math"
+	"slices"
 	"testing"
 
 	"github.com/gomlx/compute"
 	_ "github.com/gomlx/gomlx/backends/default"
 	"github.com/gomlx/gomlx/core/graph"
+	"github.com/gomlx/gomlx/ml/model"
 )
 
 func newBackend(t *testing.T) compute.Backend {
@@ -90,5 +92,86 @@ func TestSparseCrossEntropyLogits(t *testing.T) {
 	}
 	if got := float64(out2.Value().(float32)); math.Abs(got-loss) > 1e-6 {
 		t.Errorf("rank-1 labels loss = %v, want %v", got, loss)
+	}
+}
+
+// normInput is an NHWC [1, 1, 2, 4] batch: two spatial positions, 4 channels.
+var normInput = [][][][]float32{{{{1, 2, 3, 4}, {-2, 0, 0, 2}}}}
+
+func runNorm(t *testing.T, layer func(*model.Scope, *graph.Node) *graph.Node) []float32 {
+	t.Helper()
+	exec := model.MustNewExec(newBackend(t), model.NewStore(), func(scope *model.Scope, x *graph.Node) *graph.Node {
+		return graph.Reshape(layer(scope.In("norm"), x), -1)
+	})
+	return exec.MustCall1(normInput).Value().([]float32)
+}
+
+// wantNorm normalizes each position's channel vector with gamma=1, beta=0.
+func wantNorm(center bool) []float32 {
+	var out []float32
+	for _, pos := range normInput[0][0] {
+		var mean float64
+		if center {
+			for _, v := range pos {
+				mean += float64(v) / float64(len(pos))
+			}
+		}
+		var sq float64
+		for _, v := range pos {
+			sq += (float64(v) - mean) * (float64(v) - mean) / float64(len(pos))
+		}
+		for _, v := range pos {
+			out = append(out, float32((float64(v)-mean)/math.Sqrt(sq+normEpsilon)))
+		}
+	}
+	return out
+}
+
+func assertClose(t *testing.T, got, want []float32) {
+	t.Helper()
+	if len(got) != len(want) {
+		t.Fatalf("len = %d, want %d", len(got), len(want))
+	}
+	for i := range got {
+		if math.Abs(float64(got[i]-want[i])) > 1e-5 {
+			t.Fatalf("got %v\nwant %v", got, want)
+		}
+	}
+}
+
+func TestLayerNorm2DNormalizesPerPosition(t *testing.T) {
+	assertClose(t, runNorm(t, LayerNorm2D), wantNorm(true))
+}
+
+func TestRMSNorm2DScalesByRootMeanSquare(t *testing.T) {
+	assertClose(t, runNorm(t, RMSNorm2D), wantNorm(false))
+}
+
+func TestNormParamsAreTrainablePerChannel(t *testing.T) {
+	for name, tc := range map[string]struct {
+		layer func(*model.Scope, *graph.Node) *graph.Node
+		want  []string
+	}{
+		"layer": {LayerNorm2D, []string{"/norm/beta", "/norm/gamma"}},
+		"rms":   {RMSNorm2D, []string{"/norm/gamma"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			store := model.NewStore()
+			exec := model.MustNewExec(newBackend(t), store, func(scope *model.Scope, x *graph.Node) *graph.Node {
+				return tc.layer(scope.In("norm"), x)
+			})
+			exec.MustCall1(normInput)
+			var got []string
+			for v := range store.IterVariables() {
+				if !v.Trainable || v.Shape().Size() != 4 {
+					t.Errorf("%s: trainable=%v size=%d, want trainable [4]", v.Path(), v.Trainable, v.Shape().Size())
+				}
+				got = append(got, v.Path())
+			}
+			slices.Sort(got)
+			if !slices.Equal(got, tc.want) {
+				t.Errorf("variables = %v, want %v", got, tc.want)
+			}
+		})
 	}
 }

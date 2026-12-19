@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"log"
+	"path/filepath"
 
 	"github.com/gomlx/compute"
 	_ "github.com/gomlx/gomlx/backends/default"
@@ -31,7 +32,7 @@ func main() {
 	flag.StringVar(&cfg.modelName, "name", "rice_cnn_v2", "checkpoint subdirectory name")
 	flag.StringVar(&cfg.testCSV, "test", "data/splits/test.csv", "test split CSV path")
 	flag.StringVar(&cfg.classesJSON, "classes", "data/splits/classes.json", "class index map JSON")
-	flag.StringVar(&cfg.outCSV, "out", "report/confusion_matrix.csv", "output confusion matrix CSV")
+	flag.StringVar(&cfg.outCSV, "out", "", "output confusion matrix CSV (default report/confusion_matrix.csv, or report/v3_<norm>/confusion_matrix.csv for LayerNorm/RMSNorm models)")
 	flag.IntVar(&cfg.imgSize, "size", dataset.ImageSize, "input image size")
 	flag.Parse()
 
@@ -61,7 +62,11 @@ func run(cfg config) error {
 		return err
 	}
 
-	fmt.Printf("Evaluating %d held-out test images...\n", len(samples))
+	if cfg.outCSV == "" {
+		cfg.outCSV = defaultOutCSV(predictor.Norm())
+	}
+
+	fmt.Printf("Evaluating %d held-out test images with %s (norm=%s)...\n", len(samples), cfg.modelName, predictor.Norm())
 	cm, err := evaluate(samples, classes, cfg.imgSize, predictor.Predict)
 	if err != nil {
 		return err
@@ -103,4 +108,13 @@ func evaluate(
 		}
 	}
 	return cm, nil
+}
+
+// defaultOutCSV keeps the v2 report path for BatchNorm models and gives each
+// v3 normalization its own directory, so ablation runs never overwrite it.
+func defaultOutCSV(norm ricemodel.Norm) string {
+	if norm == ricemodel.NormBatch {
+		return "report/confusion_matrix.csv"
+	}
+	return filepath.Join("report", "v3_"+string(norm), "confusion_matrix.csv")
 }

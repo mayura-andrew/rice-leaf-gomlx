@@ -1,9 +1,14 @@
-// Command train fits rice_cnn_v2 on the preprocessed train split with Adam,
+// Command train fits the rice leaf CNN (rice_cnn_v2 by default) on the preprocessed train split with Adam,
 // evaluates on the validation split after every epoch, appends per-epoch
 // metrics to a CSV history file and saves a checkpoint (keeping the last 3).
 //
 // If the checkpoint directory already holds checkpoints, training resumes
-// from the latest one.
+// from the latest one; it refuses if they were trained with another -norm.
+//
+// -norm selects the normalization after each convolution: batch (v2), or the
+// batch-independent layer / rms (v3 ablation). Unless -name / -history are
+// given, non-batch runs write to checkpoints/rice_cnn_v3_<norm> and
+// report/v3_<norm>/training_history.csv, so v2 artefacts are never touched.
 package main
 
 import (
@@ -40,6 +45,24 @@ type config struct {
 	checkpointDir string
 	modelName     string
 	historyCSV    string
+	norm          ricemodel.Norm
+}
+
+// applyNormDefaults fills -name and -history when left empty: the v2 paths
+// for BatchNorm, separate v3 paths otherwise.
+func (c *config) applyNormDefaults() {
+	if c.modelName == "" {
+		c.modelName = "rice_cnn_v2"
+		if c.norm != ricemodel.NormBatch {
+			c.modelName = "rice_cnn_v3_" + string(c.norm)
+		}
+	}
+	if c.historyCSV == "" {
+		c.historyCSV = "report/training_history.csv"
+		if c.norm != ricemodel.NormBatch {
+			c.historyCSV = filepath.Join("report", "v3_"+string(c.norm), "training_history.csv")
+		}
+	}
 }
 
 func main() {
@@ -51,9 +74,17 @@ func main() {
 	flag.StringVar(&cfg.trainCSV, "train", "data/splits/train.csv", "training split CSV")
 	flag.StringVar(&cfg.valCSV, "val", "data/splits/val.csv", "validation split CSV")
 	flag.StringVar(&cfg.checkpointDir, "checkpoints", "checkpoints", "base directory for model checkpoints")
-	flag.StringVar(&cfg.modelName, "name", "rice_cnn_v2", "checkpoint subdirectory name (resumes if it already holds checkpoints)")
-	flag.StringVar(&cfg.historyCSV, "history", "report/training_history.csv", "CSV file to append epoch metrics")
+	flag.StringVar(&cfg.modelName, "name", "", "checkpoint subdirectory (resumes if it holds checkpoints; default rice_cnn_v2, or rice_cnn_v3_<norm>)")
+	flag.StringVar(&cfg.historyCSV, "history", "", "CSV file to append epoch metrics (default report/training_history.csv, or report/v3_<norm>/training_history.csv)")
+	normFlag := flag.String("norm", string(ricemodel.NormBatch), "normalization layer: batch, layer or rms")
 	flag.Parse()
+
+	norm, err := ricemodel.ParseNorm(*normFlag)
+	if err != nil {
+		log.Fatalf("train: %v", err)
+	}
+	cfg.norm = norm
+	cfg.applyNormDefaults()
 
 	if err := run(cfg); err != nil {
 		log.Fatalf("train: %v", err)
@@ -63,6 +94,10 @@ func main() {
 func run(cfg config) error {
 	if cfg.epochs <= 0 || cfg.batchSize <= 0 || cfg.lr <= 0 {
 		return fmt.Errorf("epochs, batch and lr must be positive (got %d, %d, %g)", cfg.epochs, cfg.batchSize, cfg.lr)
+	}
+
+	if err := checkResumeNorm(filepath.Join(cfg.checkpointDir, cfg.modelName), cfg.norm); err != nil {
+		return err
 	}
 
 	backend, err := compute.New()
@@ -103,14 +138,14 @@ func run(cfg config) error {
 	trainer := train.NewTrainer(
 		backend,
 		store,
-		ricemodel.RiceLeafCNN,
+		ricemodel.NewRiceLeafCNN(cfg.norm),
 		scratch.SparseCrossEntropyLogits,
 		optimizer.Adam().LearningRate(cfg.lr).Done(),
 		[]metric.Interface{accMetric},
 		[]metric.Interface{accMetric},
 	)
 
-	fmt.Printf("Training %s for %d epochs (batch=%d, lr=%.4f)...\n", cfg.modelName, cfg.epochs, cfg.batchSize, cfg.lr)
+	fmt.Printf("Training %s (norm=%s) for %d epochs (batch=%d, lr=%.4f)...\n", cfg.modelName, cfg.norm, cfg.epochs, cfg.batchSize, cfg.lr)
 	for ep := 1; ep <= cfg.epochs; ep++ {
 		fmt.Printf("\n=== Epoch %d / %d ===\n", ep, cfg.epochs)
 		loop := train.NewLoop(trainer)
@@ -198,4 +233,18 @@ func appendHistoryRow(path string, epoch int, trainLoss, trainAcc, valLoss, valA
 	}
 	w.Flush()
 	return w.Error()
+}
+
+// checkResumeNorm refuses to resume a checkpoint directory that was trained
+// with a different normalization: the variables would not match, and
+// training would silently start a mixed model next to the old weights.
+func checkResumeNorm(dir string, norm ricemodel.Norm) error {
+	saved, found, err := ricemodel.DetectNorm(dir)
+	if err != nil || !found {
+		return err
+	}
+	if saved != norm {
+		return fmt.Errorf("%s holds a -norm=%s checkpoint, but -norm=%s was requested; choose another -name", dir, saved, norm)
+	}
+	return nil
 }

@@ -53,6 +53,7 @@ type backendInfo struct {
 	Backend    string `json:"backend"`
 	Framework  string `json:"framework"`
 	Model      string `json:"model"`
+	Norm       string `json:"norm,omitempty"`
 	Runtime    string `json:"runtime"`
 	NumClasses int    `json:"num_classes"`
 }
@@ -105,6 +106,7 @@ func run(cfg config) error {
 		Backend:    "gomlx",
 		Framework:  "GoMLX",
 		Model:      cfg.modelName,
+		Norm:       string(predictor.Norm()),
 		Runtime:    runtimeLabel(backend.Description()),
 		NumClasses: len(classes),
 	}

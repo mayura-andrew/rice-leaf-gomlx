@@ -7,11 +7,19 @@ tf = pytest.importorskip("tensorflow")
 
 from rice_leaf.config import (  # noqa: E402
     EXPECTED_NON_TRAINABLE_PARAMS,
+    EXPECTED_PARAMS,
     EXPECTED_TRAINABLE_PARAMS,
     IMG_SIZE,
     NUM_CLASSES,
 )
-from rice_leaf.model import build_rice_cnn_v2, compile_model, count_params, set_seeds  # noqa: E402
+from rice_leaf.model import (  # noqa: E402
+    RMSNorm2D,
+    build_rice_cnn_v2,
+    compile_model,
+    count_params,
+    load_saved_model,
+    set_seeds,
+)
 
 
 @pytest.fixture(scope="module")
@@ -74,3 +82,51 @@ def test_seeding_is_deterministic():
     set_seeds(123)
     b = build_rice_cnn_v2().get_layer("conv1").kernel.numpy()
     np.testing.assert_array_equal(a, b)
+
+
+# --- v3 normalization ablation (mirrors Go TestRiceLeafCNNShapeAndParams) ---
+
+
+@pytest.mark.parametrize("norm", ["batch", "layer", "rms"])
+def test_norm_variant_params_match_gomlx(norm):
+    model = build_rice_cnn_v2(norm=norm)
+    assert count_params(model) == EXPECTED_PARAMS[norm]
+    prefix = {"batch": "bn", "layer": "ln", "rms": "rms"}[norm]
+    weighted = [layer.name for layer in model.layers if layer.weights]
+    assert weighted[1::2][:4] == [f"{prefix}{i}" for i in range(1, 5)]
+
+
+def test_layer_norm_settings():
+    ln = build_rice_cnn_v2(norm="layer").get_layer("ln1")
+    assert ln.epsilon == pytest.approx(1e-5)
+    assert list(ln.axis) == [3]  # channel-last
+    assert tuple(ln.gamma.shape) == tuple(ln.beta.shape) == (16,)
+
+
+def test_rms_norm_formula():
+    rng = np.random.default_rng(0)
+    x = rng.normal(size=(2, 3, 3, 4)).astype(np.float32)
+    layer = RMSNorm2D()
+    y = layer(x).numpy()
+    want = x / np.sqrt(np.mean(x**2, axis=-1, keepdims=True) + 1e-5)
+    np.testing.assert_allclose(y, want, rtol=1e-5, atol=1e-6)
+    assert [w.name for w in layer.weights] == ["gamma"]
+
+
+def test_unknown_norm_rejected():
+    with pytest.raises(ValueError, match="unsupported norm"):
+        build_rice_cnn_v2(norm="group")
+
+
+@pytest.mark.parametrize("norm", ["layer", "rms"])
+def test_v3_model_save_and_reload(tmp_path, norm):
+    set_seeds(7)
+    model = build_rice_cnn_v2(norm=norm)
+    path = tmp_path / f"m_{norm}.keras"
+    model.save(path)
+    reloaded = load_saved_model(path)
+    x = np.random.default_rng(1).random((2, IMG_SIZE, IMG_SIZE, 3), dtype=np.float32)
+    np.testing.assert_allclose(
+        model(x, training=False).numpy(), reloaded(x, training=False).numpy(), atol=1e-6
+    )
+    assert reloaded.name == f"rice_cnn_v3_{norm}_keras"

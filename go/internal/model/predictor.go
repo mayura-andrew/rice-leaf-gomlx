@@ -19,6 +19,7 @@ import (
 type Predictor struct {
 	exec *model.Exec
 	size int
+	norm Norm
 	mu   sync.Mutex
 }
 
@@ -26,15 +27,17 @@ type Predictor struct {
 // checkpoints/rice_cnn_v2) and compiles an inference graph for size x size
 // RGB inputs. The checkpoint directory is only read, never written.
 //
-// It fails if the directory holds no checkpoint, rather than silently
-// running with randomly initialised weights.
+// The normalization layer (batch, layer or rms) is detected from the
+// checkpoint, so v2 and v3 models load the same way. It fails if the
+// directory holds no checkpoint, rather than silently running with randomly
+// initialised weights.
 func LoadPredictor(backend compute.Backend, baseDir, name string, size int) (*Predictor, error) {
 	dir := filepath.Join(baseDir, name)
-	found, err := filepath.Glob(filepath.Join(dir, "checkpoint-*.json"))
+	norm, found, err := DetectNorm(dir)
 	if err != nil {
-		return nil, fmt.Errorf("scan %s: %w", dir, err)
+		return nil, err
 	}
-	if len(found) == 0 {
+	if !found {
 		return nil, fmt.Errorf("no checkpoint found in %s", dir)
 	}
 
@@ -42,15 +45,19 @@ func LoadPredictor(backend compute.Backend, baseDir, name string, size int) (*Pr
 	if _, err := checkpoint.Build(store).DirFromBase(name, baseDir).Done(); err != nil {
 		return nil, fmt.Errorf("load checkpoint %s: %w", dir, err)
 	}
+	modelFn := NewRiceLeafCNN(norm)
 	exec, err := model.NewExec(backend, store, func(scope *model.Scope, x *graph.Node) *graph.Node {
-		logits := RiceLeafCNN(scope, nil, []*graph.Node{x})[0]
+		logits := modelFn(scope, nil, []*graph.Node{x})[0]
 		return scratch.Softmax(logits)
 	})
 	if err != nil {
 		return nil, fmt.Errorf("build inference graph: %w", err)
 	}
-	return &Predictor{exec: exec, size: size}, nil
+	return &Predictor{exec: exec, size: size, norm: norm}, nil
 }
+
+// Norm reports the normalization layer of the loaded model.
+func (p *Predictor) Norm() Norm { return p.norm }
 
 // Predict returns NumClasses class probabilities for one image given as a
 // flat size*size*3 NHWC float32 slice in [0, 1].

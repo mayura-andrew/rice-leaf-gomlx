@@ -81,6 +81,59 @@ func BatchNorm2D(scope *model.Scope, x *graph.Node) *graph.Node {
 	return graph.Add(graph.Mul(norm, gamma4D), beta4D)
 }
 
+// normEpsilon is the variance floor shared by all normalization layers.
+const normEpsilon = 1e-5
+
+// channelVector creates a trainable per-channel [C] variable filled with value,
+// reshaped to [1, 1, 1, C] for broadcasting over NHWC activations.
+func channelVector(scope *model.Scope, g *graph.Graph, name string, channels int, value float32) *graph.Node {
+	init := make([]float32, channels)
+	for i := range init {
+		init[i] = value
+	}
+	v := scope.VariableWithValue(name, init).NodeValue(g)
+	return graph.Reshape(v, 1, 1, 1, channels)
+}
+
+// LayerNorm2D normalizes NHWC activations [Batch, H, W, C] over the channel
+// axis, independently for every image and spatial position (ConvNeXt style):
+//
+// y = gamma * (x - mean_c) / sqrt(var_c + eps) + beta
+//
+// Unlike BatchNorm2D it uses no batch statistics, so training and inference
+// compute the same function and there are no non-trainable running averages.
+// Parameters: gamma and beta, C each.
+func LayerNorm2D(scope *model.Scope, x *graph.Node) *graph.Node {
+	g := x.Graph()
+	channels := x.Shape().Dimensions[3]
+
+	mean := graph.ReduceAndKeep(x, graph.ReduceMean, -1)
+	centered := graph.Sub(x, mean)
+	variance := graph.ReduceAndKeep(graph.Square(centered), graph.ReduceMean, -1)
+	norm := graph.Mul(centered, graph.Rsqrt(graph.AddScalar(variance, normEpsilon)))
+
+	gamma := channelVector(scope, g, "gamma", channels, 1)
+	beta := channelVector(scope, g, "beta", channels, 0)
+	return graph.Add(graph.Mul(norm, gamma), beta)
+}
+
+// RMSNorm2D normalizes NHWC activations [Batch, H, W, C] over the channel axis
+// by their root mean square only (no mean subtraction, no shift):
+//
+// y = gamma * x / sqrt(mean_c(x^2) + eps)
+//
+// Like LayerNorm2D it is batch-independent. Parameters: gamma, C.
+func RMSNorm2D(scope *model.Scope, x *graph.Node) *graph.Node {
+	g := x.Graph()
+	channels := x.Shape().Dimensions[3]
+
+	meanSq := graph.ReduceAndKeep(graph.Square(x), graph.ReduceMean, -1)
+	norm := graph.Mul(x, graph.Rsqrt(graph.AddScalar(meanSq, normEpsilon)))
+
+	gamma := channelVector(scope, g, "gamma", channels, 1)
+	return graph.Mul(norm, gamma)
+}
+
 // Dropout applies inverted dropout (zeroes activations with probability rate and
 // scales kept units by 1/(1-rate)) during training, and is a no-op during eval.
 func Dropout(scope *model.Scope, x *graph.Node, rate float64) *graph.Node {

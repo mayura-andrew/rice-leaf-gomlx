@@ -103,6 +103,43 @@ checks that every variable scope and shape matches the saved
 | `dense1/{weights,bias}` | `dense1` | `[128,64]`, `[64]` |
 | `logits/{weights,bias}` | `logits` | `[64,10]`, `[10]` |
 
+### Normalization ablation (v3): BatchNorm vs LayerNorm vs RMSNorm
+
+BatchNorm depends on batch statistics, which are noisy with small batches and
+small datasets, and it behaves differently in training and inference. The v3
+ablation swaps it for batch-independent normalization over the channel axis,
+computed per image and spatial position. Nothing else changes.
+
+| `-norm` / `--norm` | Layer | Scopes / layer names | Trainable | Non-trainable |
+|---|---|---|---:|---:|
+| `batch` (default, v2) | BatchNorm (momentum 0.9, ε 1e-5) | `bn1…bn4` | 106,826 | 480 |
+| `layer` | LayerNorm, axis −1, ε 1e-5: γ, β per channel | `ln1…ln4` | 106,826 | 0 |
+| `rms` | RMSNorm, axis −1, ε 1e-5: γ only | `rms1…rms4` | 106,586 | 0 |
+
+Go: `scratch.LayerNorm2D` / `scratch.RMSNorm2D` in
+`go/internal/scratch/layers.go`. Keras: `LayerNormalization(axis=-1)` and a
+serializable `RMSNorm2D` layer in `python/src/rice_leaf/model.py`. Both test
+suites check the parameter counts above.
+
+```sh
+make train-v3-go V3_NORM=layer   # → checkpoints/rice_cnn_v3_layer, report/v3_layer/training_history.csv
+make eval-v3-go  V3_NORM=layer   # → report/v3_layer/confusion_matrix.csv
+make train-v3-py V3_NORM=layer   # → checkpoints/keras_cnn_v3_layer.keras, report/v3_layer/keras_*
+make eval-v3-py  V3_NORM=layer
+```
+
+Use `V3_NORM=rms` for RMSNorm. The v2 checkpoints and `report/*.csv` are never
+written by these runs:
+
+- Non-batch norms default to their own `v3_<norm>` paths.
+- Go `train` refuses to resume a checkpoint directory trained with a
+  different `-norm`.
+- Keras refuses to overwrite an existing model without `--overwrite`.
+
+`eval`, `serve` and `serve_keras.py` detect the normalization from the saved
+model, so a v3 model can be served with `-name rice_cnn_v3_layer` or
+`--model checkpoints/keras_cnn_v3_layer.keras`. `/api/info` reports `norm`.
+
 ## Quickstart
 
 Run everything from the repository root. `make help` lists every target.
@@ -240,7 +277,9 @@ make check    # all of the above + go vet + go build (what CI runs)
 
 ## Results
 
-Held-out test set (1,005 images), best validation checkpoint from 15 epochs:
+Held-out test set (1,005 images) after 15 epochs. GoMLX is evaluated at its
+final (epoch 15) checkpoint; Keras at its best-validation-loss checkpoint
+(epoch 14):
 
 | Model | Framework | Params (trainable) | Test accuracy | Macro F1 |
 |---|---|---:|---:|---:|

@@ -23,9 +23,33 @@ BN_EPSILON = 1e-5
 DENSE_UNITS = 64
 DROPOUT_RATE = 0.3
 
+# Normalization after each convolution: BatchNorm (v2) or the batch-independent
+# LayerNorm / RMSNorm over channels (v3 ablation). Mirrors Go ``-norm``.
+NORMS: tuple[str, ...] = ("batch", "layer", "rms")
+DEFAULT_NORM = "batch"
+NORM_EPSILON = 1e-5
+
 # Parameter counts asserted by the test-suites of both implementations.
 EXPECTED_TRAINABLE_PARAMS = 106_826
 EXPECTED_NON_TRAINABLE_PARAMS = 480  # BatchNorm moving mean + variance
+EXPECTED_PARAMS: dict[str, tuple[int, int]] = {  # (trainable, non-trainable)
+    "batch": (106_826, 480),
+    "layer": (106_826, 0),  # same gamma/beta, no running statistics
+    "rms": (106_586, 0),  # gamma only: 240 fewer (no beta)
+}
+
+
+def default_model_out(norm: str) -> Path:
+    """Default ``.keras`` path: the v2 model for BatchNorm, a v3 file otherwise."""
+    if norm == DEFAULT_NORM:
+        return Path("checkpoints/keras_cnn_v2.keras")
+    return Path(f"checkpoints/keras_cnn_v3_{norm}.keras")
+
+
+def default_report_dir(norm: str) -> Path:
+    """Default report directory; v3 runs never write into ``report/`` itself."""
+    return Path("report") if norm == DEFAULT_NORM else Path(f"report/v3_{norm}")
+
 
 HEALTHY_CLASS = "healthy"
 
