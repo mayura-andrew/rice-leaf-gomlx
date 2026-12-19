@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"rice-leaf-gomlx/pkg/dataset"
+	"rice-leaf-gomlx/go/internal/dataset"
 )
 
 func TestEvaluate(t *testing.T) {

@@ -19,7 +19,7 @@
 
 # ---- Build outputs ------------------------------------------------------------
 /bin/
-# binaries from `go build ./cmd/<name>` run at the repo root
+# binaries from `go build ./go/cmd/<name>` run at the repo root
 /check_backend
 /inspect
 /prepare

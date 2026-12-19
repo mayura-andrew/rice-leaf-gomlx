@@ -1,4 +1,4 @@
-"""HTTP contract of the Keras backend; mirrors cmd/serve/main_test.go so both
+"""HTTP contract of the Keras backend; mirrors go/cmd/serve/main_test.go so both
 backends stay interchangeable behind the shared web/index.html."""
 
 import io

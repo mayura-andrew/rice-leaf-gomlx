@@ -1,6 +1,6 @@
 """Keras web backend serving the shared UI in ``web/``.
 
-A drop-in alternative to Go's ``cmd/serve``: it serves the same
+A drop-in alternative to Go's ``go/cmd/serve``: it serves the same
 ``web/index.html`` and implements the same HTTP contract, so the page works
 unchanged against either backend.
 
@@ -162,7 +162,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--host", default="0.0.0.0", help="interface to bind (0.0.0.0 = all, like Go :8080)"
     )
-    p.add_argument("--port", type=int, default=8081, help="port (Go cmd/serve defaults to 8080)")
+    p.add_argument("--port", type=int, default=8081, help="port (Go go/cmd/serve defaults to 8080)")
     p.add_argument("--model", type=Path, default=defaults.model_out, help="saved .keras model")
     p.add_argument("--classes", type=Path, default=defaults.classes_json, help="class index map")
     p.add_argument("--web-dir", type=Path, default=Path("web"), help="static UI directory")

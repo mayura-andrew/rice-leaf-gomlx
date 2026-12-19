@@ -33,20 +33,22 @@ Given a photo of a rice leaf, predict one of 10 classes:
 
 ```
 .
-├── cmd/                     Go entry points (each a `package main`)
-│   ├── check_backend/       print the active GoMLX backend
-│   ├── inspect/             per-class image counts and sizes for data/raw
-│   ├── prepare/             resize + bilateral filter + SSIM gate → data/processed, data/splits
-│   ├── train/               train rice_cnn_v2 (Adam, per-epoch val + checkpoint)
-│   ├── eval/                test-set confusion matrix, per-class P/R/F1, macro F1
-│   └── serve/               shared web UI with the GoMLX backend
-├── pkg/
-│   ├── dataset/             image I/O, letterbox resize, bilateral filter, PSNR/SSIM,
-│   │                        split CSV + classes.json readers, GoMLX dataset loader
-│   ├── scratch/             first-principles layers: Conv2D, BatchNorm2D, Dense,
-│   │                        pooling, ReLU, (log-)softmax, sparse cross-entropy
-│   ├── model/               rice_cnn_v2 definition + checkpoint-backed Predictor
-│   └── metrics/             confusion matrix, precision/recall/F1, CSV export
+├── go.mod, go.sum           Go module (kept at the root so commands run from here)
+├── go/                      all Go code
+│   ├── cmd/                 entry points (each a `package main`)
+│   │   ├── check_backend/   print the active GoMLX backend
+│   │   ├── inspect/         per-class image counts and sizes for data/raw
+│   │   ├── prepare/         resize + bilateral filter + SSIM gate → data/processed, data/splits
+│   │   ├── train/           train rice_cnn_v2 (Adam, per-epoch val + checkpoint)
+│   │   ├── eval/            test-set confusion matrix, per-class P/R/F1, macro F1
+│   │   └── serve/           shared web UI with the GoMLX backend
+│   └── internal/            packages private to this module
+│       ├── dataset/         image I/O, letterbox resize, bilateral filter, PSNR/SSIM,
+│       │                    split CSV + classes.json readers, GoMLX dataset loader
+│       ├── scratch/         first-principles layers: Conv2D, BatchNorm2D, Dense,
+│       │                    pooling, ReLU, (log-)softmax, sparse cross-entropy
+│       ├── model/           rice_cnn_v2 definition + checkpoint-backed Predictor
+│       └── metrics/         confusion matrix, precision/recall/F1, CSV export
 ├── web/index.html           single-page UI, served by both backends
 ├── scripts/
 │   └── setup_data.sh        fetch + extract dataset, inspect, run prepare
@@ -63,14 +65,14 @@ Given a photo of a rice leaf, predict one of 10 classes:
 │   ├── samples/             before/after preprocessing examples
 │   ├── demo_unseen/         images for UI demos
 │   ├── raw/rice_data_set/   original images, one folder per class (git-ignored)
-│   └── processed/           128×128 filtered PNGs from cmd/prepare (git-ignored)
+│   └── processed/           128×128 filtered PNGs from go/cmd/prepare (git-ignored)
 ├── checkpoints/             trained models (git-ignored; `make download-models`)
 └── report/                  published metrics (CSV) and figures
 ```
 
 ## Pipeline & architecture
 
-**Preprocessing** (`pkg/dataset`, used by `prepare` and both web backends):
+**Preprocessing** (`go/internal/dataset`, used by `prepare` and both web backends):
 aspect-preserving letterbox resize to 128×128 (bilinear, zero padding) →
 bilateral filter (d = 9, σ<sub>color</sub> = σ<sub>space</sub> = 75) →
 if SSIM vs. the unfiltered image < 0.85, re-filter with σ = 35 →
@@ -90,7 +92,7 @@ Loss: sparse categorical cross-entropy on logits · Optimizer: Adam (lr 1e-3), b
 
 **Parameters: 106,826 trainable + 480 non-trainable** (BatchNorm running
 mean/variance). Both test suites check these counts
-(`pkg/model/cnn_test.go`, `python/tests/test_model.py`). The Go test also
+(`go/internal/model/cnn_test.go`, `python/tests/test_model.py`). The Go test also
 checks that every variable scope and shape matches the saved
 `checkpoints/rice_cnn_v2` manifest.
 
@@ -133,10 +135,10 @@ make setup-data          # or: ./scripts/setup_data.sh
    Otherwise it downloads the ~2 GB archive from Google Drive with `gdown`,
    installing `gdown` in a throwaway virtualenv if it isn't on your `PATH`.
 2. **Extract** into `data/raw/rice_data_set/<class>/`, renaming the archive's
-   top-level folder to the path `cmd/prepare` expects.
-3. **Audit** with `cmd/inspect`: per-class counts, sizes and unreadable files.
+   top-level folder to the path `go/cmd/prepare` expects.
+3. **Audit** with `go/cmd/inspect`: per-class counts, sizes and unreadable files.
    You should see 6,712 valid images across 10 folders.
-4. **Preprocess and split** with `cmd/prepare`. This writes `data/processed/`,
+4. **Preprocess and split** with `go/cmd/prepare`. This writes `data/processed/`,
    `data/samples/` and `data/splits/`.
 
 The script is safe to re-run: each step is skipped when its output already
@@ -212,13 +214,13 @@ Errors are plain text with the same status codes on both servers: `405` for a
 wrong method, `400` for a bad upload or unreadable image, `500` for inference
 failures.
 
-| | GoMLX (`cmd/serve`) | Keras (`python/serve_keras.py`) |
+| | GoMLX (`go/cmd/serve`) | Keras (`python/serve_keras.py`) |
 |---|---|---|
 | Server | Go `net/http` | Flask app on Waitress (WSGI) |
 | Model | `checkpoints/rice_cnn_v2` | `checkpoints/keras_cnn_v2.keras` |
 | Preprocessing | `dataset.PreprocessForInference` | `rice_leaf.preprocess` (bit-exact port) |
 | Options | `-addr`, `-name`, `-checkpoints`, `-web` | `--host`, `--port`, `--model`, `--web-dir`, `--threads`, `--gpu` |
-| Contract tests | `cmd/serve/main_test.go` | `python/tests/test_serve.py` |
+| Contract tests | `go/cmd/serve/main_test.go` | `python/tests/test_serve.py` |
 
 **Sharing:** both servers listen on all interfaces by default, so other devices
 on your network can open `http://<your-ip>:8080` or `:8081`. Neither has

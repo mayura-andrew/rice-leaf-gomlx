@@ -1,4 +1,4 @@
-"""Keras definition of ``rice_cnn_v2``, a 1-to-1 mirror of ``pkg/model/cnn.go``.
+"""Keras definition of ``rice_cnn_v2``, a 1-to-1 mirror of ``go/internal/model/cnn.go``.
 
 Layer names map to GoMLX scopes (``conv1``..``conv4``, ``bn1``..``bn4``,
 ``dense1``, ``logits``) and are part of the saved ``.keras`` format: do not

@@ -25,9 +25,9 @@ import (
 	"github.com/gomlx/gomlx/ml/train/optimizer"
 	"github.com/gomlx/gomlx/ui/commandline"
 
-	"rice-leaf-gomlx/pkg/dataset"
-	ricemodel "rice-leaf-gomlx/pkg/model"
-	"rice-leaf-gomlx/pkg/scratch"
+	"rice-leaf-gomlx/go/internal/dataset"
+	ricemodel "rice-leaf-gomlx/go/internal/model"
+	"rice-leaf-gomlx/go/internal/scratch"
 )
 
 type config struct {

@@ -1,4 +1,4 @@
-"""Readers for the split manifests produced by Go ``cmd/prepare`` and the
+"""Readers for the split manifests produced by Go ``go/cmd/prepare`` and the
 corresponding ``tf.data`` input pipelines.
 
 The CSV / JSON readers are pure Python; TensorFlow is imported lazily so they
@@ -39,7 +39,7 @@ def load_class_names(classes_json: Path) -> list[str]:
     """Return class names ordered by label id.
 
     Supported formats:
-        * ``{"0": "bacterial_leaf_blight", "1": "brown_spot", ...}`` (Go ``cmd/prepare``)
+        * ``{"0": "bacterial_leaf_blight", "1": "brown_spot", ...}`` (Go ``go/cmd/prepare``)
         * ``["bacterial_leaf_blight", "brown_spot", ...]``
         * ``{"classes": ["bacterial_leaf_blight", ...]}``
     """

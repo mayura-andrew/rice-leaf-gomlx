@@ -33,7 +33,7 @@ import (
 	"strings"
 	"sync"
 
-	"rice-leaf-gomlx/pkg/dataset"
+	"rice-leaf-gomlx/go/internal/dataset"
 )
 
 const imgSize = dataset.ImageSize

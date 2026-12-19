@@ -4,7 +4,7 @@ import (
 	"github.com/gomlx/gomlx/core/graph"
 	"github.com/gomlx/gomlx/ml/model"
 
-	"rice-leaf-gomlx/pkg/scratch"
+	"rice-leaf-gomlx/go/internal/scratch"
 )
 
 // NumClasses is the number of rice leaf disease classes (including healthy).

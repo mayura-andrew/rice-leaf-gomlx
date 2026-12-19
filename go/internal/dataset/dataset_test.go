@@ -217,7 +217,7 @@ func TestLoadClasses(t *testing.T) {
 
 func TestLoadClassesRepoFile(t *testing.T) {
 	// Guards the committed class map read by eval/serve (read-only).
-	const path = "../../data/splits/classes.json"
+	const path = "../../../data/splits/classes.json"
 	if _, err := os.Stat(path); err != nil {
 		t.Skip("data/splits/classes.json not present")
 	}

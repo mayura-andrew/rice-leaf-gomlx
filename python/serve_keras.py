@@ -3,7 +3,7 @@
 
     python python/serve_keras.py [--port 8081 --model checkpoints/keras_cnn_v2.keras]
 
-Same UI and /api/predict contract as Go's cmd/serve. The implementation lives
+Same UI and /api/predict contract as Go's go/cmd/serve. The implementation lives
 in python/src/rice_leaf/serve.py.
 """
 

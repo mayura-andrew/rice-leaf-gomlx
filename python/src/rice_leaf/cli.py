@@ -150,7 +150,7 @@ def predict(model_path: Path, image_path: Path, class_names: list[str]) -> None:
     from rice_leaf.preprocess import preprocess_for_inference
 
     model = tf.keras.models.load_model(model_path)
-    # Raw photo -> same letterbox + bilateral/SSIM pipeline as Go cmd/serve.
+    # Raw photo -> same letterbox + bilateral/SSIM pipeline as Go go/cmd/serve.
     batch = preprocess_for_inference(image_path)[np.newaxis, ...]
 
     t0 = time.perf_counter()

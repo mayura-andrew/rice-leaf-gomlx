@@ -1,4 +1,4 @@
-"""Architecture parity with GoMLX pkg/model/cnn.go (see cnn_test.go)."""
+"""Architecture parity with GoMLX go/internal/model/cnn.go (see cnn_test.go)."""
 
 import numpy as np
 import pytest

@@ -3,8 +3,8 @@
 #   1. Gets the OUSL Rice Leaf Disease archive (uses data/rice_leaf_dataset.zip
 #      if present, otherwise downloads it from Google Drive via gdown)
 #   2. Extracts it into data/raw/rice_data_set/<class>/
-#   3. Audits dataset integrity (go run ./cmd/inspect)
-#   4. Runs bilateral filtering, SSIM/PSNR gating, and 70/15/15 splits (go run ./cmd/prepare)
+#   3. Audits dataset integrity (go run ./go/cmd/inspect)
+#   4. Runs bilateral filtering, SSIM/PSNR gating, and 70/15/15 splits (go run ./go/cmd/prepare)
 #
 # Usage:
 #   ./scripts/setup_data.sh                   # Full download + extract + preprocess
@@ -75,7 +75,7 @@ download_with_gdown() {
 
 # Extracts $1 into DATASET_DIR. The archive wraps the class folders in a
 # top-level directory ("A Rice Leaf Disease Image Dataset for Multi-Class/"),
-# which is renamed to rice_data_set, the path cmd/prepare expects.
+# which is renamed to rice_data_set, the path go/cmd/prepare expects.
 extract_archive() {
   local archive="$1"
   local tmp_dir
@@ -127,17 +127,17 @@ fi
 
 require_cmd go
 
-echo "==> [3/4] Auditing dataset (cmd/inspect)..."
-go run ./cmd/inspect -root "$DATASET_DIR"
+echo "==> [3/4] Auditing dataset (go/cmd/inspect)..."
+go run ./go/cmd/inspect -root "$DATASET_DIR"
 
-echo "==> [4/4] Preprocessing & stratified 70/15/15 split (cmd/prepare)..."
+echo "==> [4/4] Preprocessing & stratified 70/15/15 split (go/cmd/prepare)..."
 if [[ ! -f "${SPLITS_DIR}/train.csv" ]]; then
-  go run ./cmd/prepare -raw "$DATASET_DIR"
+  go run ./go/cmd/prepare -raw "$DATASET_DIR"
 elif [[ "$FORCE" == true ]]; then
   # Seed 42 makes this reproduce the same splits for the same images, but
   # trained checkpoints depend on them, so this is opt-in only.
   echo "Regenerating existing splits (--force)."
-  go run ./cmd/prepare -raw "$DATASET_DIR" -force
+  go run ./go/cmd/prepare -raw "$DATASET_DIR" -force
 else
   echo "Preprocessed splits already exist at ${SPLITS_DIR}/ (pass --force to regenerate)."
 fi

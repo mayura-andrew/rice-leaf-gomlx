@@ -1,4 +1,4 @@
-"""NumPy preprocessing port vs. the Go pipeline (pkg/dataset)."""
+"""NumPy preprocessing port vs. the Go pipeline (go/internal/dataset)."""
 
 import json
 

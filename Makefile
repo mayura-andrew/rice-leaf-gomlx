@@ -93,28 +93,28 @@ test-go: ## Go unit tests (no dataset required)
 	$(GO) test ./...
 
 build-go: ## Build all commands into ./bin
-	$(GO) build -o $(BIN)/ ./cmd/...
+	$(GO) build -o $(BIN)/ ./go/cmd/...
 
 check-backend: ## Print the active GoMLX backend
-	$(GO) run ./cmd/check_backend
+	$(GO) run ./go/cmd/check_backend
 
 inspect: ## Summarise the raw dataset (data/raw)
-	$(GO) run ./cmd/inspect
+	$(GO) run ./go/cmd/inspect
 
 prepare: ## Preprocess + split only (refuses to overwrite data/splits; pass ARGS=-force)
-	$(GO) run ./cmd/prepare $(ARGS)
+	$(GO) run ./go/cmd/prepare $(ARGS)
 
 train-go: ## Train GoMLX model into checkpoints/TRAIN_NAME (resumes if present)
 	@mkdir -p $(OUT)
-	$(GO) run ./cmd/train -name $(TRAIN_NAME) -epochs $(EPOCHS) -batch $(BATCH) -lr $(LR) \
+	$(GO) run ./go/cmd/train -name $(TRAIN_NAME) -epochs $(EPOCHS) -batch $(BATCH) -lr $(LR) \
 	  -history $(OUT)/$(TRAIN_NAME)_history.csv
 
 eval-go: ## Evaluate checkpoints/MODEL on the test split, CSV to OUT
 	@mkdir -p $(OUT)
-	$(GO) run ./cmd/eval -name $(MODEL) -out $(OUT)/$(MODEL)_confusion_matrix.csv
+	$(GO) run ./go/cmd/eval -name $(MODEL) -out $(OUT)/$(MODEL)_confusion_matrix.csv
 
 serve: ## Shared web UI with the GoMLX backend (checkpoints/MODEL) on ADDR
-	$(GO) run ./cmd/serve -name $(MODEL) -addr $(ADDR)
+	$(GO) run ./go/cmd/serve -name $(MODEL) -addr $(ADDR)
 
 ##@ Python (TensorFlow / Keras)
 fmt-py: ## ruff format + autofix imports
@@ -154,7 +154,7 @@ serve-both: ## Run both backends side by side (GoMLX on ADDR, Keras on PY_PORT);
 	done
 	@$(PYTHON) -c "import flask, waitress" 2>/dev/null || \
 	  { echo 'error: Flask/Waitress missing; run: pip install -e "python[dev]"'; exit 1; }
-	$(GO) build -o $(BIN)/serve ./cmd/serve
+	$(GO) build -o $(BIN)/serve ./go/cmd/serve
 	@$(BIN)/serve -name $(MODEL) -addr $(ADDR) & go_pid=$$!; \
 	  $(PYTHON) python/serve_keras.py --model $(KERAS_MODEL) --port $(PY_PORT) & py_pid=$$!; \
 	  trap 'kill -TERM $$go_pid $$py_pid 2>/dev/null; wait' INT TERM EXIT; \

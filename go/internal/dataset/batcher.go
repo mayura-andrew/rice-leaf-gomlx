@@ -23,7 +23,7 @@ type Sample struct {
 	ClassName string
 }
 
-// ReadSplitCSV loads a split manifest written by cmd/prepare. The first row
+// ReadSplitCSV loads a split manifest written by go/cmd/prepare. The first row
 // is a header (path,label_id,class_name) and is skipped.
 func ReadSplitCSV(csvPath string) (samples []Sample, err error) {
 	f, err := os.Open(csvPath)

@@ -11,9 +11,9 @@ import (
 	"github.com/gomlx/compute"
 	_ "github.com/gomlx/gomlx/backends/default"
 
-	"rice-leaf-gomlx/pkg/dataset"
-	"rice-leaf-gomlx/pkg/metrics"
-	ricemodel "rice-leaf-gomlx/pkg/model"
+	"rice-leaf-gomlx/go/internal/dataset"
+	"rice-leaf-gomlx/go/internal/metrics"
+	ricemodel "rice-leaf-gomlx/go/internal/model"
 )
 
 type config struct {

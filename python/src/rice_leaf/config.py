@@ -1,7 +1,7 @@
 """Shared constants and run configuration.
 
 Everything here mirrors the GoMLX implementation and must stay in sync with
-``pkg/dataset/preprocess.go`` and ``pkg/model/cnn.go``.
+``go/internal/dataset/preprocess.go`` and ``go/internal/model/cnn.go``.
 """
 
 from __future__ import annotations

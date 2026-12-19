@@ -1,7 +1,7 @@
-"""NumPy port of the Go preprocessing pipeline (``pkg/dataset``).
+"""NumPy port of the Go preprocessing pipeline (``go/internal/dataset``).
 
 Used for inference on raw photos (``--predict`` and the web server) so the
-Keras backend sees exactly what ``cmd/prepare`` produced for training:
+Keras backend sees exactly what ``go/cmd/prepare`` produced for training:
 
     letterbox resize to 128x128 (align-corners bilinear, zero padding)
     -> bilateral filter (d=9, sigma 75/75) on the [0, 255] scale
@@ -24,7 +24,7 @@ from PIL import Image
 
 from rice_leaf.config import IMG_SIZE
 
-# Mirrors pkg/dataset/preprocess.go.
+# Mirrors go/internal/dataset/preprocess.go.
 BILATERAL_DIAMETER = 9
 SIGMA_COLOR = 75.0
 SIGMA_SPACE = 75.0

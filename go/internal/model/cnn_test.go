@@ -72,7 +72,7 @@ func TestRiceLeafCNNShapeAndParams(t *testing.T) {
 // model variable must exist in the latest checkpoints/rice_cnn_v2 manifest
 // with the same shape. The checkpoint is only read, never written.
 func TestRiceLeafCNNMatchesCheckpoint(t *testing.T) {
-	manifests, _ := filepath.Glob("../../checkpoints/rice_cnn_v2/checkpoint-*.json")
+	manifests, _ := filepath.Glob("../../../checkpoints/rice_cnn_v2/checkpoint-*.json")
 	if len(manifests) == 0 {
 		t.Skip("checkpoints/rice_cnn_v2 not present")
 	}

@@ -19,11 +19,11 @@ import (
 //
 // Regenerate (only after an intentional pipeline change):
 //
-//	go test ./pkg/dataset -run TestParityFixture -update
+//	go test ./go/internal/dataset -run TestParityFixture -update
 var updateParity = flag.Bool("update", false, "regenerate testdata/parity fixtures")
 
 const (
-	parityDir  = "../../testdata/parity"
+	parityDir  = "../../../testdata/parity"
 	paritySize = 24
 )
 

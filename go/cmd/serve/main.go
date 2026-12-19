@@ -28,8 +28,8 @@ import (
 	"github.com/gomlx/compute"
 	_ "github.com/gomlx/gomlx/backends/default"
 
-	"rice-leaf-gomlx/pkg/dataset"
-	ricemodel "rice-leaf-gomlx/pkg/model"
+	"rice-leaf-gomlx/go/internal/dataset"
+	ricemodel "rice-leaf-gomlx/go/internal/model"
 )
 
 // maxUploadBytes bounds the in-memory part of a multipart upload.

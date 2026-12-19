@@ -1,6 +1,6 @@
 package dataset
 
-// Preprocessing constants shared by cmd/prepare (offline) and cmd/serve
+// Preprocessing constants shared by go/cmd/prepare (offline) and go/cmd/serve
 // (online), so that inference sees exactly the same pipeline as training.
 const (
 	// ImageSize is the square model input resolution.
@@ -59,7 +59,7 @@ func Scale(src []float32, k float32) []float32 {
 }
 
 // PreprocessForInference runs the full raw-photo pipeline used at serving
-// time, identical to what cmd/prepare applies to training images: letterbox
+// time, identical to what go/cmd/prepare applies to training images: letterbox
 // resize -> FilterWithQualityGate -> scale to [0, 1]. It returns a flat
 // size*size*3 NHWC slice.
 //

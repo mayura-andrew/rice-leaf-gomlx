@@ -20,7 +20,7 @@ def write(path, text):
 @pytest.mark.parametrize(
     "payload",
     [
-        {"1": "b", "0": "a", "2": "c"},  # Go cmd/prepare format (unordered keys)
+        {"1": "b", "0": "a", "2": "c"},  # Go go/cmd/prepare format (unordered keys)
         ["a", "b", "c"],
         {"classes": ["a", "b", "c"]},
     ],
@@ -46,7 +46,7 @@ def test_load_class_names_rejects_invalid(tmp_path, payload):
 @pytest.mark.parametrize(
     "text",
     [
-        "path,label_id,class_name\nx/a.png,0,class_0\nx/b.png,3,class_3\n",  # Go cmd/prepare
+        "path,label_id,class_name\nx/a.png,0,class_0\nx/b.png,3,class_3\n",  # Go go/cmd/prepare
         " Path , Label \nx/a.png,0\nx/b.png,3\n",  # case + spaces
         "\ufefffilepath,class_id\nx/a.png,0\nx/b.png,3\n",  # BOM
         "image,class_name\nx/a.png,class_0\nx/b.png,class_3\n",  # names as labels

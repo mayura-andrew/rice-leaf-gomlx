@@ -11,7 +11,7 @@ import (
 	"github.com/gomlx/gomlx/ml/model"
 	"github.com/gomlx/gomlx/ml/model/checkpoint"
 
-	"rice-leaf-gomlx/pkg/scratch"
+	"rice-leaf-gomlx/go/internal/scratch"
 )
 
 // Predictor runs single-image softmax inference with weights restored from a
