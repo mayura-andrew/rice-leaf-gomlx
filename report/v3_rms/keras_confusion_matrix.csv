@@ -1,0 +1,11 @@
+actual/predicted,bacterial_leaf_blight,brown_spot,healthy,leaf_blast,leaf_scald,narrow_brown_spot,neck_blast,rice_hispa,sheath_blight,tungro
+bacterial_leaf_blight,114,2,0,0,0,0,1,0,0,0
+brown_spot,0,88,2,0,0,18,0,3,3,0
+healthy,0,7,92,1,0,0,0,13,0,0
+leaf_blast,0,13,5,34,0,18,3,0,5,0
+leaf_scald,0,0,0,1,62,2,0,1,11,0
+narrow_brown_spot,0,4,0,0,1,91,1,0,18,0
+neck_blast,0,0,0,0,0,0,101,0,0,0
+rice_hispa,0,0,4,0,0,0,0,109,2,0
+sheath_blight,0,0,1,0,0,2,0,2,85,1
+tungro,0,0,0,1,0,0,0,0,0,83
